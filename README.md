@@ -60,6 +60,8 @@ Identity is an anonymous random id in an httpOnly `sid` cookie (`middleware.ts`)
 
 **Funnel:** `page_viewed` → `summary_requested` → `summary_succeeded`. A breakdown of `summary_failed` by `stage` shows where the drop-off between steps 2 and 3 happens.
 
+Both are saved insights ("Summarize funnel" and "Summary failures by stage"), created from Claude Code with the PostHog MCP `insight-create`.
+
 ## How I built it with Claude Code + MCP
 
 Everything was set up from Claude Code, without clicking through dashboards:
@@ -75,6 +77,7 @@ Everything was set up from Claude Code, without clicking through dashboards:
 | Deploy | Vercel MCP `create_deployment` (gitSource + sha) |
 | Check build + runtime | Vercel MCP `list_deployment_events`, `get_runtime_logs` |
 | Security check on the DB | Supabase MCP `get_advisors` |
+| Save the funnel + failures-by-stage insights | PostHog MCP `insight-create` |
 
 ## What I'd change at 100x traffic
 
