@@ -1,4 +1,5 @@
 node_modules
+mcp-server/dist
 .next
 out
 .env

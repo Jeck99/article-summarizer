@@ -79,6 +79,14 @@ Everything was set up from Claude Code, without clicking through dashboards:
 | Security check on the DB | Supabase MCP `get_advisors` |
 | Save the funnel + failures-by-stage insights | PostHog MCP `insight-create` |
 
+## My own MCP server
+
+[`mcp-server/`](mcp-server/README.md) is an MCP server I wrote for this app, `summarizer-mcp` (TypeScript, official SDK, stdio). It gives an agent five tools: `list_summaries`, `search_summaries`, `get_summary`, `usage_today` and `summarize_url`.
+- The read tools use the publishable key with RLS.
+- The one write tool goes through the app's public API, so the URL guard, cache and cost cap still apply.
+
+It's registered in my Claude Code, and a smoke test drives it through the official MCP client.
+
 ## What I'd change at 100x traffic
 
 1. **Make it async.** The route inserts a `pending` row and returns at once. A queue worker (Supabase Queues / pgmq, or a small GCP worker) fetches and summarizes, and the page updates through Supabase Realtime. No request waits 5–10s on an LLM.
