@@ -2,7 +2,7 @@
 
 Paste a URL → a server route fetches the page, summarizes it with Claude, and saves URL + summary to Supabase Postgres. The page lists every saved summary, read from Supabase on each request.
 
-**Live:** _<vercel url>_
+**Live:** https://article-summarizer-jacobinggi-1310.vercel.app
 
 ## Architecture
 
