@@ -30,7 +30,7 @@ flowchart LR
 ## Keys and secrets: none in the client
 
 - No `NEXT_PUBLIC_` variables. Every key is read only in server code (`import "server-only"`).
-- **LLM:** by default the app calls Vercel AI Gateway, which authenticates with the deployment's OIDC token, so no LLM API key is stored. It runs on the gateway's free monthly credit (Vercel asks for a card on file to unlock it). If a server-side `ANTHROPIC_API_KEY` is set, the app calls Anthropic directly instead.
+- **LLM:** by default the app calls Vercel AI Gateway, which authenticates with the deployment's OIDC token, so no LLM API key is stored. The model is the `LLM_MODEL` env var. The gateway's free tier doesn't include Claude, so to stay within "free tiers only" the live demo runs `nvidia/nemotron-3.5-lightning-free`. Switching to Claude is one env change (`LLM_MODEL=anthropic/claude-haiku-5.5`, about $0.0005 per summary) once gateway credit is bought. If a server-side `ANTHROPIC_API_KEY` is set, the app calls Anthropic directly instead.
 - **Supabase:** the server uses the *publishable* key, not the service-role key. RLS on `summarizer_summaries` allows `select` + `insert` only, with no update/delete. The Supabase project is shared with another app, so this least-privilege setup means a leaked key couldn't touch anything else.
 
 ## Safety and cost guards

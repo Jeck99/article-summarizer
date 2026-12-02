@@ -14,7 +14,10 @@ function pickModel(): { model: LanguageModel; label: string } {
     const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     return { model: anthropic("claude-haiku-5-5"), label: "claude-haiku-5-5 (direct)" };
   }
-  return { model: "anthropic/claude-haiku-5.5", label: "anthropic/claude-haiku-5.5 (AI Gateway)" };
+  // LLM_MODEL picks any AI Gateway model id. The gateway's free tier has no Claude models,
+  // so the free demo runs on a free model; set LLM_MODEL=anthropic/claude-haiku-5.5 once credit is bought.
+  const id = process.env.LLM_MODEL || "anthropic/claude-haiku-5.5";
+  return { model: id, label: `${id} (AI Gateway)` };
 }
 
 const SYSTEM = `You summarize web articles.
