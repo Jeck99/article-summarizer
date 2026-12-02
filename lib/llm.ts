@@ -6,10 +6,11 @@ import { createAnthropic } from "@ai-sdk/anthropic";
  * Model choice:
  * - Default: Vercel AI Gateway ("anthropic/claude-haiku-5.5"). On Vercel it authenticates with the
  *   deployment's OIDC token, so production holds no LLM key at all, and it runs on the gateway's free credit.
- * - Local fallback: if ANTHROPIC_API_KEY is set, call Anthropic directly.
+ *   (Vercel requires a card on file to unlock that free credit.)
+ * - If ANTHROPIC_API_KEY is set (server-side env var), call Anthropic directly instead.
  */
 function pickModel(): { model: LanguageModel; label: string } {
-  if (process.env.ANTHROPIC_API_KEY && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL) {
+  if (process.env.ANTHROPIC_API_KEY) {
     const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     return { model: anthropic("claude-haiku-5-5"), label: "claude-haiku-5-5 (direct)" };
   }

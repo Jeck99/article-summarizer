@@ -30,7 +30,7 @@ flowchart LR
 ## Keys and secrets: none in the client
 
 - No `NEXT_PUBLIC_` variables. Every key is read only in server code (`import "server-only"`).
-- **LLM:** Vercel AI Gateway authenticates with the deployment's OIDC token, so **production stores no LLM API key at all**. It runs on the gateway's free monthly credit (free tier). Locally you can set `AI_GATEWAY_API_KEY` or `ANTHROPIC_API_KEY`.
+- **LLM:** by default the app calls Vercel AI Gateway, which authenticates with the deployment's OIDC token, so no LLM API key is stored. It runs on the gateway's free monthly credit (Vercel asks for a card on file to unlock it). If a server-side `ANTHROPIC_API_KEY` is set, the app calls Anthropic directly instead.
 - **Supabase:** the server uses the *publishable* key, not the service-role key. RLS on `summarizer_summaries` allows `select` + `insert` only, with no update/delete. The Supabase project is shared with another app, so this least-privilege setup means a leaked key couldn't touch anything else.
 
 ## Safety and cost guards
