@@ -1,0 +1,78 @@
+# Article Summarizer
+
+Paste a URL → a server route fetches the page, summarizes it with Claude, and saves URL + summary to Supabase Postgres. The page lists every saved summary, read from Supabase on each request.
+
+**Live:** _<vercel url>_
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser form<br/>client component] -->|POST /api/summarize {url}| R[Route handler<br/>Vercel Function, Node]
+  R -->|1. cache lookup by url| DB[(Supabase Postgres<br/>summarizer_summaries)]
+  R -->|2. daily cap: count last 24h| DB
+  R -->|3. SSRF-guarded fetch<br/>8s timeout, 2MB cap| WEB[(Article page)]
+  R -->|4. extract title + text| R
+  R -->|5. generateText<br/>OIDC auth, no key| GW[Vercel AI Gateway<br/>anthropic/claude-haiku-5.5]
+  R -->|6. insert| DB
+  P[Server component page<br/>force-dynamic] -->|select order by created_at desc| DB
+```
+
+| Piece | Runs on | Holds |
+|---|---|---|
+| `app/summarize-form.tsx` | browser | only the typed URL; calls our own route |
+| `app/api/summarize/route.ts` | Vercel Function (Node runtime) | all I/O: fetch, LLM, DB write |
+| `app/page.tsx` | server (rendered per request) | reads the list from Supabase |
+| `summarizer_summaries` | Supabase Postgres | the state: url (unique), title, summary, model, created_at |
+
+**State lives only in Postgres.** The client holds nothing but form input. After a save it calls `router.refresh()`, which re-renders the server list from the DB.
+
+## Keys and secrets: none in the client
+
+- No `NEXT_PUBLIC_` variables. Every key is read only in server code (`import "server-only"`).
+- **LLM:** Vercel AI Gateway authenticates with the deployment's OIDC token, so **production stores no LLM API key at all**. It runs on the gateway's free monthly credit (free tier). Locally you can set `AI_GATEWAY_API_KEY` or `ANTHROPIC_API_KEY`.
+- **Supabase:** the server uses the *publishable* key, not the service-role key. RLS on `summarizer_summaries` allows `select` + `insert` only, with no update/delete. The Supabase project is shared with another app, so this least-privilege setup means a leaked key couldn't touch anything else.
+
+## Safety and cost guards
+
+- **SSRF:** http/https only, ports 80/443, no credentials in URL; DNS is resolved and private, loopback, link-local (cloud metadata), and CGNAT ranges are refused on **every redirect hop** (redirects followed manually, max 3).
+- **Fetch limits:** 8s total timeout, 2 MB body cap, HTML/text content types only.
+- **Prompt injection:** article text is wrapped and the system prompt treats it as untrusted data; output capped at 400 tokens.
+- **Cache:** `url` is unique, so the same article is summarized once. A concurrent duplicate hits the unique constraint and returns the saved row.
+- **Cost cap:** a global limit of `DAILY_SUMMARY_LIMIT` new summaries per rolling 24h, because the endpoint is public.
+- **Logs:** one JSON line per event (host, timing, error code), with no page content.
+
+## How I built it with Claude Code + MCP
+
+Everything was set up from Claude Code, without clicking through dashboards:
+
+| Step | Tool call |
+|---|---|
+| Find the Supabase project | Supabase MCP `list_projects` |
+| Create the table + RLS | Supabase MCP `apply_migration` (`summarizer_summaries`); the same SQL is in `supabase/migrations/` |
+| Get URL + publishable key | Supabase MCP `get_project_url`, `get_publishable_keys` |
+| Pick the model | Vercel MCP `list_ai_gateway_models` (compared Haiku 4.5 vs 5.5 pricing) |
+| Create the Vercel project from GitHub | Vercel MCP `create_git_project` |
+| Set env vars | Vercel MCP `create_project_env` |
+| Deploy | Vercel MCP `create_deployment` (gitSource + sha) |
+| Check build + runtime | Vercel MCP `list_deployment_events`, `get_runtime_logs` |
+| Security check on the DB | Supabase MCP `get_advisors` |
+
+## What I'd change at 100x traffic
+
+1. **Make it async.** The route inserts a `pending` row and returns at once. A queue worker (Supabase Queues / pgmq, or a small GCP worker) fetches and summarizes, and the page updates through Supabase Realtime. No request waits 5–10s on an LLM.
+2. **Cache harder.** Normalize URLs (strip tracking params, trailing slashes) before the unique check. Popular articles are summarized once.
+3. **Rate limit per client** (IP / session) in a shared store such as Upstash or a Postgres counter, on top of the global cap. Bound LLM concurrency and back off on 429s.
+4. **Paginate the list** and cache the page (revalidate on insert) instead of selecting 100 rows per view.
+5. **Isolate egress.** Move page fetching to a dedicated worker with its own network policy, and pin resolved IPs to close the DNS-rebinding gap.
+6. **Observe it:** PostHog funnel (submit → fetched → summarized → viewed), error-rate alerts, and per-day LLM spend.
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env.local   # fill SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and one LLM key
+npm run dev                  # http://localhost:3200
+npm test                     # SSRF IP guard + HTML extraction
+npm run typecheck
+```
