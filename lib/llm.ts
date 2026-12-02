@@ -31,7 +31,8 @@ export async function summarize(title: string | null, text: string): Promise<{ s
     model,
     system: SYSTEM,
     prompt: `<article title="${(title ?? "").replace(/"/g, "'")}">\n${text}\n</article>`,
-    maxOutputTokens: 400,
+    // Reasoning models spend part of the budget thinking before they write; 400 left some free models with no text.
+    maxOutputTokens: 2000,
     abortSignal: AbortSignal.timeout(25_000),
     maxRetries: 2,
   });
