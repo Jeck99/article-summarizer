@@ -42,6 +42,24 @@ flowchart LR
 - **Cost cap:** a global limit of `DAILY_SUMMARY_LIMIT` new summaries per rolling 24h, because the endpoint is public.
 - **Logs:** one JSON line per event (host, timing, error code), with no page content.
 
+## Product analytics (PostHog)
+
+All events are captured **on the server** with `posthog-node` (`lib/analytics.ts`):
+- no PostHog key in the browser bundle,
+- ad blockers can't drop events, and
+- the route doesn't wait on analytics, because events are flushed in `after()` once the response is sent.
+
+Identity is an anonymous random id in an httpOnly `sid` cookie (`middleware.ts`). There is no IP or GeoIP, no person profiles, and only the URL's **host** is sent, never the full URL or any content.
+
+| Event | Where | Properties |
+|---|---|---|
+| `page_viewed` | `app/page.tsx` | `saved_count` |
+| `summary_requested` | route, after the URL passes validation | `host` |
+| `summary_succeeded` | route | `host`, `cached`, `model`, `ms` |
+| `summary_failed` | route | `stage` (`input` / `rate_limit` / `fetch` / `extract` / `llm` / `db`), `status`, `host`, `ms` |
+
+**Funnel:** `page_viewed` → `summary_requested` → `summary_succeeded`. A breakdown of `summary_failed` by `stage` shows where the drop-off between steps 2 and 3 happens.
+
 ## How I built it with Claude Code + MCP
 
 Everything was set up from Claude Code, without clicking through dashboards:

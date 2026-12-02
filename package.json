@@ -17,6 +17,7 @@
     "@supabase/supabase-js": "^2.120.0",
     "ai": "^7.0.187",
     "next": "^15.5.29",
+    "posthog-node": "^6.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",

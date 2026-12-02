@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { track } from "@/lib/analytics";
 import { listSummaries } from "@/lib/db";
 import { SummarizeForm } from "./summarize-form";
 
@@ -6,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const summaries = await listSummaries();
+  track("page_viewed", (await headers()).get("x-sid"), { saved_count: summaries.length });
 
   return (
     <main>
